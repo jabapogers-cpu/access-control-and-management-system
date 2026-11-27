@@ -1,4 +1,7 @@
-"""ошибки приложения"""
+"""свои ошибки приложения
+
+сервисы выбрасывают их, а main.py превращает в коды ответа
+"""
 
 
 class AppError(Exception):
@@ -23,12 +26,6 @@ class InvalidDeviceKey(AppError):
     """ключ устройства не передан или неверный"""
     status_code = 401
     detail = "Неверный ключ устройства"
-
-
-class BadImage(AppError):
-    """файл не удалось прочитать как изображение"""
-    status_code = 422
-    detail = "Не удалось прочитать изображение"
 
 
 class FileTooLarge(AppError):

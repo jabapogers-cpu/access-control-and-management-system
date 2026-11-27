@@ -1,16 +1,21 @@
-"""Эндпоинты для точек доступа и устройств."""
-import secrets
-
-from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session, col, select
+"""эндпоинты для точек доступа и устройств, тут только http"""
+from fastapi import APIRouter, Depends
+from sqlmodel import Session
 
 from app.db import get_session
 from app.deps import admin_only, admin_or_security
-from app.models import AccessPoint, Device
+from app.models import AccessPoint
+from app.repositories.access_points import AccessPointRepository
+from app.repositories.devices import DeviceRepository
 from app.schemas import AccessPointCreate, AccessPointRead, DeviceCreate, DeviceCreated
-from app.security import hash_token
+from app.services.devices import DeviceService
 
 router = APIRouter(prefix="/api/v1", tags=["devices"])
+
+
+def get_device_service(session: Session = Depends(get_session)) -> DeviceService:
+    """собирает сервис устройств из репозиториев"""
+    return DeviceService(AccessPointRepository(session), DeviceRepository(session))
 
 
 @router.post(
@@ -21,14 +26,10 @@ router = APIRouter(prefix="/api/v1", tags=["devices"])
 )
 def create_access_point(
     data: AccessPointCreate,
-    session: Session = Depends(get_session),
+    service: DeviceService = Depends(get_device_service),
 ) -> AccessPoint:
-    """Создаёт точку доступа (турникет)."""
-    access_point = AccessPoint(**data.model_dump())
-    session.add(access_point)
-    session.commit()
-    session.refresh(access_point)
-    return access_point
+    """создает точку доступа (турникет)"""
+    return service.create_access_point(data)
 
 
 @router.get(
@@ -36,40 +37,15 @@ def create_access_point(
     response_model=list[AccessPointRead],
     dependencies=[admin_or_security],
 )
-def list_access_points(session: Session = Depends(get_session)) -> list[AccessPoint]:
-    """Возвращает список всех точек доступа."""
-    points = session.exec(select(AccessPoint).order_by(col(AccessPoint.name))).all()
-    return list(points)
+def list_access_points(service: DeviceService = Depends(get_device_service)) -> list[AccessPoint]:
+    """возвращает список всех точек доступа"""
+    return service.list_access_points()
 
 
-@router.post(
-    "/devices",
-    response_model=DeviceCreated,
-    status_code=201,
-    dependencies=[admin_only],
-)
-def create_device(data: DeviceCreate, session: Session = Depends(get_session)) -> DeviceCreated:
-    """Создаёт устройство и выдаёт ему ключ (ключ виден только сейчас)."""
-    access_point = session.get(AccessPoint, data.access_point_id)
-    if access_point is None:
-        raise HTTPException(status_code=404, detail="Точка доступа не найдена")
-
-    # в базу кладём только хэш ключа, а не сам ключ
-    api_key = secrets.token_urlsafe(32)
-
-    device = Device(
-        access_point_id=data.access_point_id,
-        device_type=data.device_type,
-        api_key_hash=hash_token(api_key),
-    )
-    session.add(device)
-    session.commit()
-    session.refresh(device)
-
-    return DeviceCreated(
-        id=device.id,
-        access_point_id=device.access_point_id,
-        device_type=device.device_type,
-        status=device.status,
-        api_key=api_key,
-    )
+@router.post("/devices", response_model=DeviceCreated, status_code=201, dependencies=[admin_only])
+def create_device(
+    data: DeviceCreate,
+    service: DeviceService = Depends(get_device_service),
+) -> DeviceCreated:
+    """создает устройство и выдает ему ключ (ключ виден только сейчас)"""
+    return service.create_device(data)

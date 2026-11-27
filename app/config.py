@@ -1,4 +1,4 @@
-"""Настройки приложения. Читаются из файла .env в корне проекта."""
+"""настройки приложения читаются из файла .env в корне проекта"""
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 

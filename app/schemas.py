@@ -1,11 +1,11 @@
-"""Схемы: какие данные API принимает и что возвращает"""
+"""схемы: какие данные api принимает и что возвращает"""
 import uuid
 from datetime import date, datetime
 from typing import Literal
 
 from sqlmodel import Field, SQLModel
 
-# Допустимые значения
+# допустимые значения
 AccessStatus = Literal["active", "blocked"]
 AccessResult = Literal["granted", "denied"]
 AccessMethod = Literal["card", "face"]
@@ -16,6 +16,7 @@ class EmployeeCreate(SQLModel):
     name: str = Field(min_length=1, max_length=255)
     position: str = Field(min_length=1, max_length=255)
     hire_date: date
+    card_uid: str | None = Field(default=None, max_length=64)  # карту можно привязать сразу
 
 
 class EmployeeAccessUpdate(SQLModel):
