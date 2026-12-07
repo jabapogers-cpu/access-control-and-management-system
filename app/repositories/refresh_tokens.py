@@ -1,5 +1,7 @@
 """refresh токены"""
-from sqlmodel import Session, select
+from datetime import datetime
+
+from sqlmodel import Session, col, select
 
 from app.models import RefreshToken
 
@@ -23,3 +25,16 @@ class RefreshTokenRepository:
         self.session.commit()
         self.session.refresh(token)
         return token
+
+    def delete_expired(self, border: datetime) -> int:
+        """удаляет токены, которые истекли или были отозваны раньше указанного времени, возвращает сколько удалено"""
+        rows = self.session.exec(
+            select(RefreshToken).where(
+                (col(RefreshToken.expires_at) < border)
+                | (col(RefreshToken.revoked_at) < border)
+            )
+        ).all()
+        for row in rows:
+            self.session.delete(row)
+        self.session.commit()
+        return len(rows)

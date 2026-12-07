@@ -1,4 +1,4 @@
-"""Работа с хранилищем фотографий"""
+"""работа с хранилищем фотографий"""
 import io
 
 from minio import Minio
@@ -18,7 +18,7 @@ class PhotoStorage:
         )
 
     def upload(self, key: str, data: bytes, content_type: str) -> None:
-        """Загружает файл в хранилище"""
+        """загружает файл в хранилище"""
         if not self.client.bucket_exists(self.bucket):
             self.client.make_bucket(self.bucket)
         self.client.put_object(
@@ -30,7 +30,7 @@ class PhotoStorage:
         )
 
     def download(self, key: str) -> bytes:
-        """Скачивает файл из хранилища и возвращает его содержимое"""
+        """скачивает файл из хранилища и возвращает его содержимое"""
         response = self.client.get_object(self.bucket, key)
         try:
             return response.read()
@@ -39,9 +39,10 @@ class PhotoStorage:
             response.release_conn()
 
     def delete(self, key: str) -> None:
-        """Удаляет файл из хранилища"""
+        """удаляет файл из хранилища"""
         self.client.remove_object(self.bucket, key)
 
 
 def get_storage() -> PhotoStorage:
+    """дает объект для работы с хранилищем (в тестах подменяется)"""
     return PhotoStorage()

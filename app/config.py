@@ -1,4 +1,4 @@
-"""Настройки приложения. Читаются из файла .env в корне проекта."""
+"""настройки приложения. читаются из файла .env в корне проекта"""
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +13,22 @@ class Settings(BaseSettings):
     s3_bucket: str = "skud-photos"
     s3_secure: bool = False
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    # очередь событий (rabbitmq) и брокер фоновых задач (redis)
+    rabbitmq_url: str = "amqp://guest:guest@localhost:5672/"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # журнал событий (clickhouse, подключение по http)
+    clickhouse_host: str = "localhost"
+    clickhouse_port: int = 8123
+    clickhouse_user: str = "default"
+    clickhouse_password: str = ""
+    clickhouse_db: str = "default"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",  # в .env есть переменные для docker compose (postgres_user и др.), приложению они не нужны
+    )
 
 
 settings = Settings()

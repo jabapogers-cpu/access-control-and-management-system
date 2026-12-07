@@ -1,4 +1,4 @@
-"""Пароли, токены и роли."""
+"""пароли, токены и роли"""
 import hashlib
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -8,7 +8,7 @@ import jwt
 
 from app.config import settings
 
-# Названия ролей. Должны совпадать со значениями в колонке roles.name!
+# названия ролей должны совпадать со значениями в колонке roles.name!
 ADMIN = "admin"
 SECURITY = "security"
 EMPLOYEE = "employee"
@@ -19,7 +19,7 @@ BCRYPT_ROUNDS = 12    # сложность хэширования пароля
 
 
 def hash_password(password: str) -> str:
-    """Превращает пароль в хэш"""
+    """превращает пароль в хэш"""
     salt = bcrypt.gensalt(rounds=BCRYPT_ROUNDS)
     return bcrypt.hashpw(password.encode(), salt).decode()
 
@@ -33,19 +33,19 @@ def check_password(password: str, password_hash: str) -> bool:
 
 
 def hash_token(token: str) -> str:
-    """Делает хэш SHA-256 от токена или ключа для хранения в бд"""
+    """делает хэш sha-256 от токена или ключа для хранения в бд"""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 def create_access_token(user_id: uuid.UUID, minutes: int = ACCESS_MINUTES) -> str:
-    """Создает JWT токен."""
+    """создает jwt токен"""
     expires = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     payload = {"sub": str(user_id), "type": "access", "exp": expires}
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
 def decode_access_token(token: str) -> uuid.UUID | None:
-    """Проверяет токен и возвращает id пользователя"""
+    """проверяет токен и возвращает id пользователя"""
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
         if payload.get("type") != "access":

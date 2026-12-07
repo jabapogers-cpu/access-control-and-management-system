@@ -18,6 +18,13 @@ class EmployeeRepository:
         """находит сотрудника по id (или возвращает none)"""
         return self.session.get(Employee, employee_id)
 
+    def get_many(self, employee_ids: list[uuid.UUID]) -> dict[uuid.UUID, Employee]:
+        """находит сразу нескольких сотрудников, возвращает словарь id -> сотрудник"""
+        if not employee_ids:
+            return {}
+        rows = self.session.exec(select(Employee).where(col(Employee.id).in_(employee_ids))).all()
+        return {employee.id: employee for employee in rows}
+
     def save(self, employee: Employee) -> Employee:
         """сохраняет нового или измененного сотрудника"""
         self.session.add(employee)

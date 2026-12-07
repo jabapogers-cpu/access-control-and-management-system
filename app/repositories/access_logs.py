@@ -1,71 +1,65 @@
-"""журнал проходов"""
-import uuid
-from datetime import datetime
+"""буфер событий в postgres
 
-from sqlalchemy import func
+обычно события идут через очередь в clickhouse, а сюда попадают только тогда,
+когда очередь недоступна
+"""
+import uuid
+from datetime import timezone
+
 from sqlmodel import Session, col, select
 
+from app.events import AccessEvent
 from app.models import AccessLog
 
 
 class AccessLogRepository:
-    """записывает события в журнал и ищет их"""
+    """сохраняет события в буфер, достает их оттуда и удаляет"""
 
     def __init__(self, session: Session) -> None:
         """запоминает сессию базы данных"""
         self.session = session
 
-    def add(
-        self,
-        employee_id: uuid.UUID | None,
-        access_point_id: uuid.UUID,
-        method: str,
-        result: str,
-        score: float | None = None,
-    ) -> None:
-        """добавляет запись о попытке прохода"""
-        log = AccessLog(
-            employee_id=employee_id,
-            access_point_id=access_point_id,
-            method=method,
-            result=result,
-            score=score,
+    def add(self, event: AccessEvent) -> None:
+        """кладет событие в буфер (id записи равен id события, чтобы не было дублей)"""
+        self.session.add(
+            AccessLog(
+                id=event.event_id,
+                employee_id=event.employee_id,
+                access_point_id=event.access_point_id,
+                method=event.method,
+                result=event.result,
+                score=event.score,
+                occurred_at=event.occurred_at,
+            )
         )
-        self.session.add(log)
         self.session.commit()
 
-    def search(
-        self,
-        employee_id: uuid.UUID | None,
-        access_point_id: uuid.UUID | None,
-        result: str | None,
-        method: str | None,
-        date_from: datetime | None,
-        date_to: datetime | None,
-        limit: int,
-        offset: int,
-    ) -> tuple[list[AccessLog], int]:
-        """ищет события по фильтрам (новые сверху), возвращает страницу и общее количество"""
-        filters = []
-        if employee_id:
-            filters.append(AccessLog.employee_id == employee_id)
-        if access_point_id:
-            filters.append(AccessLog.access_point_id == access_point_id)
-        if result:
-            filters.append(AccessLog.result == result)
-        if method:
-            filters.append(AccessLog.method == method)
-        if date_from:
-            filters.append(AccessLog.occurred_at >= date_from)
-        if date_to:
-            filters.append(AccessLog.occurred_at <= date_to)
-
-        total = self.session.exec(select(func.count()).select_from(AccessLog).where(*filters)).one()
-        items = self.session.exec(
-            select(AccessLog)
-            .where(*filters)
-            .order_by(col(AccessLog.occurred_at).desc(), col(AccessLog.id))
-            .offset(offset)
-            .limit(limit)
+    def list_buffer(self, limit: int) -> list[AccessEvent]:
+        """возвращает самые старые события из буфера"""
+        rows = self.session.exec(
+            select(AccessLog).order_by(col(AccessLog.occurred_at)).limit(limit)
         ).all()
-        return list(items), total
+        events = []
+        for row in rows:
+            occurred_at = row.occurred_at
+            if occurred_at.tzinfo is None:
+                occurred_at = occurred_at.replace(tzinfo=timezone.utc)
+            events.append(
+                AccessEvent(
+                    employee_id=row.employee_id,
+                    access_point_id=row.access_point_id,
+                    method=row.method,
+                    result=row.result,
+                    score=row.score,
+                    event_id=row.id,
+                    occurred_at=occurred_at,
+                )
+            )
+        return events
+
+    def delete(self, event_ids: list[uuid.UUID]) -> None:
+        """удаляет из буфера события, которые уже отправлены"""
+        rows = self.session.exec(select(AccessLog).where(col(AccessLog.id).in_(event_ids))).all()
+        for row in rows:
+            self.session.delete(row)
+        self.session.commit()
